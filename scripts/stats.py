@@ -20,6 +20,7 @@ user = gql("""query($u:String!){user(login:$u){
   contributionsCollection{contributionYears totalCommitContributions totalPullRequestReviewContributions}}}""", u=USER)
 
 stars, names, cursor = 0, [], None
+owned = owned_empty = others = 0
 while True:
     page = gql("""query($u:String!,$c:String){user(login:$u){
       repositories(first:100,after:$c,ownerAffiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER],
@@ -27,7 +28,11 @@ while True:
         pageInfo{hasNextPage endCursor} nodes{nameWithOwner stargazerCount isEmpty}}}}""",
         u=USER, c=cursor)["repositories"]
     for repo in page["nodes"]:
-        if repo["nameWithOwner"].split("/")[0].lower() == USER.lower():
+        mine = repo["nameWithOwner"].split("/")[0].lower() == USER.lower()
+        owned += mine
+        others += not mine
+        owned_empty += mine and repo["isEmpty"]
+        if mine:
             stars += repo["stargazerCount"]
         if not repo["isEmpty"]:
             names.append(repo["nameWithOwner"])
@@ -76,7 +81,10 @@ for name in names:
         if done.returncode == 0:
             count(tmp, langs)
             analysed += 1
-print(f"Analysed {analysed} of {len(names)} repositories")
+# counts only, never names: this log is public
+print(f"Your own repositories: {owned} (empty: {owned_empty})")
+print(f"Organization and collaborator repositories: {others}")
+print(f"Analysed {analysed} of {len(names)} non-empty repositories, failed to clone: {len(names) - analysed}")
 if not analysed:
     sys.exit("No repository could be cloned; check the token scopes")
 
