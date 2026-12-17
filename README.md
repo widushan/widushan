@@ -9,16 +9,6 @@
 
 </div>
 
-## `> cat about.md`
-
-I'm an Information and Communication Engineering undergraduate at SLTC Research University. I build full-stack web apps, mobile apps and AI/ML products, from the first sketch to a live deployment.
-
-```yaml
-name: Pasindu Widushan
-location: Sri Lanka
-building: Instivra, an institute management system with teacher and student apps
-focus: [web, mobile, AI/ML, automation]
-```
 
 ## `> ls tech-stack/`
 
