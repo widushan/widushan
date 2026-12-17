@@ -12,9 +12,8 @@
 
 ## `> ls tech-stack/`
 
-<div align="center">
-<img src="https://skillicons.dev/icons?i=js,ts,python,java,dart,php&theme=dark" alt="JavaScript, TypeScript, Python, Java, Dart, PHP"><br><br>
-<img src="https://skillicons.dev/icons?i=react,nextjs,nodejs,express,laravel,flutter,tailwind&theme=dark" alt="React, Next.js, Node.js, Express, Laravel, Flutter, Tailwind"><br><br>
-<img src="https://skillicons.dev/icons?i=mongodb,mysql,sklearn,tensorflow,git,github,vercel&theme=dark" alt="MongoDB, MySQL, scikit-learn, TensorFlow, Git, GitHub, Vercel">
-</div>
+<img src="assets/stack.svg" width="100%" alt="Tech stack: JavaScript, TypeScript, Python, Java, Dart, PHP, React, Next.js, Node.js, Express, Laravel, Flutter, Tailwind, MongoDB, MySQL, scikit-learn, TensorFlow, Git, GitHub, Vercel">
 
+## `> git stats`
+
+<img src="assets/stats.svg" width="100%" alt="GitHub stats, most used languages and contribution streak">
