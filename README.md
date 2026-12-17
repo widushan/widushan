@@ -17,3 +17,7 @@
 ## `> git stats`
 
 <img src="https://widushan.vercel.app/api/stats" width="100%" alt="GitHub stats, most used languages and contribution streak">
+
+## `> ping widushan`
+
+<img src="https://widushan.vercel.app/api/footer" width="100%" alt="Live status, latest active project, Sri Lanka time, and coding mascot">

@@ -3,6 +3,9 @@
   "functions": {
     "api/stats.py": {
       "includeFiles": "assets/languages.json"
+    },
+    "api/footer.py": {
+      "includeFiles": "assets/mascot.png"
     }
   },
   "redirects": [

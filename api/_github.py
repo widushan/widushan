@@ -1,4 +1,5 @@
 """Shared GitHub GraphQL queries and SVG renderers for live API and Actions."""
+import base64
 import datetime as dt
 import json
 import os
@@ -323,3 +324,155 @@ def render_stats_svg(stats, langs, analysed):
         ".v2{fill:#b7ff3c;font-weight:700}.d{text-anchor:middle;font-size:11px;fill:#7fbf8f}</style>\n"
         f'<rect width="880" height="460" rx="10" fill="#070d09" stroke="#1d3a27"/>{out}</svg>'
     )
+
+
+def fetch_latest_project(token=None):
+    """Fetch the most recently pushed public original repository (excluding the profile README repo)."""
+    data = gql(
+        """query {
+          viewer {
+            repositories(
+              first: 10
+              privacy: PUBLIC
+              isFork: false
+              ownerAffiliations: OWNER
+              orderBy: { field: PUSHED_AT, direction: DESC }
+            ) {
+              nodes {
+                name
+                pushedAt
+                primaryLanguage { name color }
+              }
+            }
+          }
+        }""",
+        token=token,
+    )
+    nodes = data["viewer"]["repositories"]["nodes"]
+    chosen = next((n for n in nodes if n["name"].lower() != USER.lower()), nodes[0] if nodes else None)
+    if not chosen:
+        return {"name": USER, "lang": "Python", "color": "#3572A5", "pushed_at": None}
+    lang = chosen.get("primaryLanguage") or {}
+    return {
+        "name": chosen["name"],
+        "lang": lang.get("name") or "Code",
+        "color": lang.get("color") or "#4dff7c",
+        "pushed_at": chosen.get("pushedAt"),
+    }
+
+
+def load_mascot_b64():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "assets", "mascot.png")
+    if os.path.exists(path):
+        with open(path, "rb") as fh:
+            return base64.b64encode(fh.read()).decode("ascii")
+    return ""
+
+
+def _time_ago(iso_ts, now_utc):
+    if not iso_ts:
+        return "recently"
+    pushed = dt.datetime.fromisoformat(iso_ts.replace("Z", "+00:00"))
+    secs = max(0, int((now_utc - pushed).total_seconds()))
+    if secs < 60:
+        return "just now"
+    if secs < 3600:
+        return f"{secs // 60}m ago"
+    if secs < 86400:
+        return f"{secs // 3600}h ago"
+    days = secs // 86400
+    if days < 30:
+        return f"{days}d ago"
+    return f"{days // 30}mo ago"
+
+
+def render_footer_svg(project, mascot_b64):
+    now_utc = dt.datetime.now(dt.timezone.utc)
+    now_sl = now_utc.astimezone(SLST)
+    time_str = now_sl.strftime("%I:%M %p").lstrip("0") + " SLST"
+
+    repo_name = project["name"]
+    if len(repo_name) > 30:
+        repo_name = repo_name[:29] + "…"
+    lang = project["lang"]
+    lang_color = project["color"]
+    ago = _time_ago(project.get("pushed_at"), now_utc)
+
+    mascot_tag = (
+        f'<g class="bob"><image x="654" y="44" width="176" height="176" '
+        f'href="data:image/png;base64,{mascot_b64}"/></g>'
+        if mascot_b64
+        else ""
+    )
+
+    chips = [
+        (36, 98, "Internships"),
+        (144, 84, "Freelance"),
+        (238, 212, "AI/ML &amp; Full-Stack Collabs"),
+    ]
+    chips_svg = "".join(
+        f'<rect x="{x}" y="135" width="{w}" height="24" rx="4" fill="#0d1c13" stroke="#b7ff3c" stroke-opacity=".75"/>'
+        f'<text x="{x + w / 2:.1f}" y="151" class="chip">{label}</text>'
+        for x, w, label in chips
+    )
+
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 248" width="880">\n'
+        "<style>"
+        "text{font-family:ui-monospace,Menlo,Consolas,monospace;fill:#d6ffe0;font-size:12.5px}"
+        ".cmd{fill:#4dff7c;font-weight:700}.val{fill:#eafff0;font-weight:700;font-size:13.5px}"
+        ".dim{fill:#7fbf8f;font-size:11.5px}.lime{fill:#b7ff3c;font-weight:700}"
+        ".chip{fill:#b7ff3c;font-size:11.5px;text-anchor:middle}"
+        ".cur{fill:#b7ff3c;font-weight:800;animation:blink 1s steps(1) infinite}"
+        ".pulse{animation:pulse 2.2s ease-in-out infinite}"
+        ".bob{animation:bob 3.6s ease-in-out infinite}"
+        "@keyframes blink{50%{opacity:0}}"
+        "@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}"
+        "@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}"
+        "@media (prefers-reduced-motion:reduce){.cur,.pulse,.bob{animation:none}}"
+        "</style>\n"
+        "<defs>"
+        '<radialGradient id="mg" cx="50%" cy="54%" r="48%">'
+        '<stop offset="0%" stop-color="#4dff7c" stop-opacity=".22"/>'
+        '<stop offset="65%" stop-color="#168a3c" stop-opacity=".07"/>'
+        '<stop offset="100%" stop-color="#0a140e" stop-opacity="0"/>'
+        "</radialGradient>"
+        "</defs>\n"
+        '<rect width="880" height="248" rx="10" fill="#070d09" stroke="#1d3a27"/>\n'
+        # Left terminal card
+        '<rect x="16" y="16" width="588" height="216" rx="6" fill="#0a140e" stroke="#2f6b42"/>\n'
+        '<path d="M16 44H604" stroke="#1d3a27"/>\n'
+        '<circle cx="32" cy="30" r="4" fill="#2f6b42"/>'
+        '<circle cx="46" cy="30" r="4" fill="#4dff7c"/>'
+        '<circle cx="60" cy="30" r="4" fill="#b7ff3c"/>\n'
+        '<text x="76" y="34" class="dim">widushan@sltc:~ — bash</text>\n'
+        f'<text x="588" y="34" class="dim" style="text-anchor:end"><tspan fill="#4dff7c" class="pulse">● </tspan>LIVE · {escape(time_str)}</text>\n'
+        # Row 1: currently building
+        '<text x="36" y="72"><tspan class="cmd">$ currently --building</tspan></text>\n'
+        f'<text x="36" y="96"><tspan class="dim">→ </tspan><tspan class="val">{escape(repo_name)}</tspan>'
+        f'<tspan class="dim">  ·  </tspan><tspan fill="{escape(lang_color)}" font-weight="700">●</tspan>'
+        f'<tspan class="lime"> {escape(lang)}</tspan>'
+        f'<tspan class="dim">  ·  {escape(ago)}</tspan></text>\n'
+        # Row 2: open to chips
+        '<text x="36" y="125"><tspan class="cmd">$ status --open-to</tspan></text>\n'
+        f"{chips_svg}\n"
+        # Row 3: ping contact
+        '<text x="36" y="186"><tspan class="cmd">$ ping</tspan>'
+        '<tspan class="dim"> → </tspan>'
+        '<tspan>widushanp@gmail.com</tspan>'
+        '<tspan class="dim">  ·  </tspan>'
+        '<tspan>pasindu-widushan.vercel.app</tspan></text>\n'
+        # Row 4: exit sign-off
+        '<text x="36" y="214"><tspan class="cmd">$ exit 0</tspan>'
+        '<tspan class="dim">  // thanks for visiting — feel free to drop a ★ </tspan>'
+        '<tspan class="cur">_</tspan></text>\n'
+        # Right mascot frame
+        '<rect x="620" y="16" width="244" height="216" rx="6" fill="#0a140e" stroke="#2f6b42"/>\n'
+        '<ellipse cx="742" cy="132" rx="96" ry="86" fill="url(#mg)"/>\n'
+        '<text x="634" y="34" class="cmd" style="font-size:11px">mascot.exe</text>\n'
+        '<text x="850" y="34" class="dim" style="text-anchor:end;font-size:11px"><tspan fill="#4dff7c" class="pulse">● </tspan>coding</text>\n'
+        f"{mascot_tag}\n"
+        "</svg>"
+    )
+
