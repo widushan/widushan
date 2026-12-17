@@ -9,7 +9,67 @@ from html import escape
 USER = "widushan"
 SLST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
-HEATMAP_COLORS = ["#122117", "#0e5a2a", "#168a3c", "#25c253", "#4dff7c"]
+HEATMAP_COLORS = {
+    "dark": ["#122117", "#0e5a2a", "#168a3c", "#25c253", "#4dff7c"],
+    "light": ["#e4efe7", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
+}
+
+THEMES = {
+    "dark": {
+        "bg": "#070d09",
+        "border": "#1d3a27",
+        "card": "#0a140e",
+        "card_border": "#2f6b42",
+        "divider": "#1d3a27",
+        "card_divider": "#2f6b42",
+        "text": "#d6ffe0",
+        "strong": "#eafff0",
+        "accent": "#4dff7c",
+        "accent2": "#b7ff3c",
+        "dim": "#7fbf8f",
+        "ring_bg": "#163322",
+        "bar_bg": "#d6ffe0",
+        "bar_bg_op": ".18",
+        "chip_bg": "#0d1c13",
+        "chip_border": "#b7ff3c",
+        "chip_text": "#b7ff3c",
+        "dots": ("#2f6b42", "#4dff7c", "#b7ff3c"),
+        "glow1": "#4dff7c",
+        "glow1_op": ".22",
+        "glow2": "#168a3c",
+        "glow2_op": ".07",
+        "glow_end": "#0a140e",
+    },
+    "light": {
+        "bg": "#f4faf6",
+        "border": "#c5e2ce",
+        "card": "#ffffff",
+        "card_border": "#b8dcc3",
+        "divider": "#d8ecde",
+        "card_divider": "#c5e2ce",
+        "text": "#163020",
+        "strong": "#0b1f13",
+        "accent": "#16a34a",
+        "accent2": "#15803d",
+        "dim": "#4d7059",
+        "ring_bg": "#dcfce7",
+        "bar_bg": "#dcfce7",
+        "bar_bg_op": "1",
+        "chip_bg": "#ecfdf3",
+        "chip_border": "#22c55e",
+        "chip_text": "#15803d",
+        "dots": ("#bbf7d0", "#4ade80", "#16a34a"),
+        "glow1": "#22c55e",
+        "glow1_op": ".16",
+        "glow2": "#86efac",
+        "glow2_op": ".06",
+        "glow_end": "#ffffff",
+    },
+}
+
+
+def get_theme(name):
+    return "light" if name == "light" else "dark"
 
 
 def get_token():
@@ -49,7 +109,10 @@ def fetch_heatmap(token=None):
     return data["viewer"]["contributionsCollection"]["contributionCalendar"]
 
 
-def render_heatmap_svg(cal):
+def render_heatmap_svg(cal, theme="dark"):
+    tname = get_theme(theme)
+    th = THEMES[tname]
+    colors = HEATMAP_COLORS[tname]
     days = [
         (d["date"], LEVELS.index(d["contributionLevel"]))
         for w in cal["weeks"]
@@ -65,7 +128,7 @@ def render_heatmap_svg(cal):
         x, y = 34 + week * 15.6, 66 + row * 15.6
         cells.append(
             f'<rect class="c" x="{x:.1f}" y="{y:.1f}" width="12.5" height="12.5" rx="2" '
-            f'fill="{HEATMAP_COLORS[int(level)]}" style="animation-delay:{week*.035+row*.02:.2f}s"/>'
+            f'fill="{colors[int(level)]}" style="animation-delay:{week*.035+row*.02:.2f}s"/>'
         )
         if row == 0 and d.month != last:
             if not months or x - months[-1][0] > 40:
@@ -74,11 +137,11 @@ def render_heatmap_svg(cal):
     labels = "".join(f'<text x="{x:.1f}" y="56" class="s">{m}</text>' for x, m in months)
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 212" width="880">\n'
-        "<style>text{font-family:ui-monospace,Menlo,Consolas,monospace;fill:#d6ffe0}.s{font-size:11px;fill:#7fbf8f}\n"
+        f"<style>text{{font-family:ui-monospace,Menlo,Consolas,monospace;fill:{th['text']}}}.s{{font-size:11px;fill:{th['dim']}}}\n"
         ".c{opacity:0;animation:on .4s forwards}@keyframes on{to{opacity:1}}\n"
         "@media (prefers-reduced-motion:reduce){.c{opacity:1;animation:none}}</style>\n"
-        '<rect width="880" height="212" rx="10" fill="#070d09" stroke="#1d3a27"/>\n'
-        f'<text x="24" y="31" font-size="16" font-weight="700">{total} contributions in the last year</text>\n'
+        f'<rect width="880" height="212" rx="10" fill="{th["bg"]}" stroke="{th["border"]}"/>\n'
+        f'<text x="24" y="31" font-size="16" font-weight="700" fill="{th["strong"]}">{total} contributions in the last year</text>\n'
         f'{labels}{"".join(cells)}\n'
         '<text x="24" y="196" class="s">&gt; github activity bootup // contribution stream online</text></svg>'
     )
@@ -211,7 +274,8 @@ def load_cached_languages():
     return {}, 0
 
 
-def render_stats_svg(stats, langs, analysed):
+def render_stats_svg(stats, langs, analysed, theme="dark"):
+    th = THEMES[get_theme(theme)]
     today = stats["today"]
 
     def span(a, b):
@@ -244,13 +308,13 @@ def render_stats_svg(stats, langs, analysed):
     )
 
     def card(x, y, w, h):
-        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="#0a140e" stroke="#2f6b42"/>'
+        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="{th["card"]}" stroke="{th["card_border"]}"/>'
 
     def ring(cx, cy, r, fraction):
         c = 6.2832 * r
         return (
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#163322" stroke-width="7"/>'
-            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#4dff7c" stroke-width="7" stroke-linecap="round" '
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{th["ring_bg"]}" stroke-width="7"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{th["accent"]}" stroke-width="7" stroke-linecap="round" '
             f'stroke-dasharray="{c*fraction:.1f} {c:.1f}" transform="rotate(-90 {cx} {cy})">'
             f'<animate attributeName="stroke-dasharray" from="0 {c:.1f}" to="{c*fraction:.1f} {c:.1f}" dur="1.4s"/></circle>'
         )
@@ -285,13 +349,13 @@ def render_stats_svg(stats, langs, analysed):
         y, pct = 74 + i * 33, size * 100 / all_bytes
         out += (
             f'<text x="570" y="{y}">{escape(name)}</text>'
-            f'<rect x="570" y="{y+6}" width="214" height="7" rx="3.5" fill="#d6ffe0" opacity=".18"/>'
+            f'<rect x="570" y="{y+6}" width="214" height="7" rx="3.5" fill="{th["bar_bg"]}" opacity="{th["bar_bg_op"]}"/>'
             f'<rect x="570" y="{y+6}" width="{max(8, pct*2.14):.0f}" height="7" rx="3.5" fill="{color}"/>'
             f'<text x="794" y="{y+13}" class="s">{pct:.1f}%</text>'
         )
 
     out += card(150, 256, 580, 188)
-    out += '<path d="M343 278V422M537 278V422" stroke="#2f6b42"/>'
+    out += f'<path d="M343 278V422M537 278V422" stroke="{th["card_divider"]}"/>'
     first = stats["first_day"]
     best = stats["longest_span"]
     run = stats["current_streak"]
@@ -308,8 +372,8 @@ def render_stats_svg(stats, langs, analysed):
         )
     out += (
         ring(440, 328, 40, 1)
-        + '<rect x="428" y="276" width="24" height="24" fill="#0a140e"/>'
-        + '<path d="M440 274c2 7 10 10 10 18a10 10 0 0 1-20 0c0-5 3-8 5-10 0 4 2 6 4 6 2-4-1-8 1-14z" fill="#b7ff3c"/>'
+        + f'<rect x="428" y="276" width="24" height="24" fill="{th["card"]}"/>'
+        + f'<path d="M440 274c2 7 10 10 10 18a10 10 0 0 1-20 0c0-5 3-8 5-10 0 4 2 6 4 6 2-4-1-8 1-14z" fill="{th["accent2"]}"/>'
         + f'<text x="440" y="339" class="big">{run:,}</text>'
         + '<text x="440" y="396" class="c v2">Current streak</text>'
         + f'<text x="440" y="418" class="d">{span(start, start + dt.timedelta(run - 1)) if run else "-"}</text>'
@@ -317,12 +381,12 @@ def render_stats_svg(stats, langs, analysed):
 
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" width="880">\n'
-        "<style>text{font-family:ui-monospace,Menlo,Consolas,monospace;fill:#d6ffe0;font-size:13px}\n"
-        ".h{fill:#4dff7c;font-size:17px;font-weight:700}.i{fill:none;stroke:#b7ff3c;stroke-width:1.5}.v{text-anchor:end;fill:#b7ff3c;font-weight:700}\n"
-        ".g{font-size:28px;font-weight:800;text-anchor:middle}.s{font-size:11px;fill:#b7ff3c}\n"
-        ".big{font-size:30px;font-weight:800;text-anchor:middle;fill:#eafff0}.c{text-anchor:middle;fill:#4dff7c}\n"
-        ".v2{fill:#b7ff3c;font-weight:700}.d{text-anchor:middle;font-size:11px;fill:#7fbf8f}</style>\n"
-        f'<rect width="880" height="460" rx="10" fill="#070d09" stroke="#1d3a27"/>{out}</svg>'
+        f"<style>text{{font-family:ui-monospace,Menlo,Consolas,monospace;fill:{th['text']};font-size:13px}}\n"
+        f".h{{fill:{th['accent']};font-size:17px;font-weight:700}}.i{{fill:none;stroke:{th['accent2']};stroke-width:1.5}}.v{{text-anchor:end;fill:{th['accent2']};font-weight:700}}\n"
+        f".g{{font-size:28px;font-weight:800;text-anchor:middle;fill:{th['strong']}}}.s{{font-size:11px;fill:{th['accent2']};font-weight:600}}\n"
+        f".big{{font-size:30px;font-weight:800;text-anchor:middle;fill:{th['strong']}}}.c{{text-anchor:middle;fill:{th['accent']}}}\n"
+        f".v2{{fill:{th['accent2']};font-weight:700}}.d{{text-anchor:middle;font-size:11px;fill:{th['dim']}}}</style>\n"
+        f'<rect width="880" height="460" rx="10" fill="{th["bg"]}" stroke="{th["border"]}"/>{out}</svg>'
     )
 
 
@@ -387,7 +451,9 @@ def _time_ago(iso_ts, now_utc):
     return f"{days // 30}mo ago"
 
 
-def render_footer_svg(project, mascot_b64):
+def render_footer_svg(project, mascot_b64, theme="dark"):
+    th = THEMES[get_theme(theme)]
+    d1, d2, d3 = th["dots"]
     now_utc = dt.datetime.now(dt.timezone.utc)
     now_sl = now_utc.astimezone(SLST)
     time_str = now_sl.strftime("%I:%M %p").lstrip("0") + " SLST"
@@ -412,7 +478,7 @@ def render_footer_svg(project, mascot_b64):
         (238, 212, "AI/ML &amp; Full-Stack Collabs"),
     ]
     chips_svg = "".join(
-        f'<rect x="{x}" y="135" width="{w}" height="24" rx="4" fill="#0d1c13" stroke="#b7ff3c" stroke-opacity=".75"/>'
+        f'<rect x="{x}" y="135" width="{w}" height="24" rx="4" fill="{th["chip_bg"]}" stroke="{th["chip_border"]}" stroke-opacity=".8"/>'
         f'<text x="{x + w / 2:.1f}" y="151" class="chip">{label}</text>'
         for x, w, label in chips
     )
@@ -420,11 +486,11 @@ def render_footer_svg(project, mascot_b64):
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 248" width="880">\n'
         "<style>"
-        "text{font-family:ui-monospace,Menlo,Consolas,monospace;fill:#d6ffe0;font-size:12.5px}"
-        ".cmd{fill:#4dff7c;font-weight:700}.val{fill:#eafff0;font-weight:700;font-size:13.5px}"
-        ".dim{fill:#7fbf8f;font-size:11.5px}.lime{fill:#b7ff3c;font-weight:700}"
-        ".chip{fill:#b7ff3c;font-size:11.5px;text-anchor:middle}"
-        ".cur{fill:#b7ff3c;font-weight:800;animation:blink 1s steps(1) infinite}"
+        f"text{{font-family:ui-monospace,Menlo,Consolas,monospace;fill:{th['text']};font-size:12.5px}}"
+        f".cmd{{fill:{th['accent']};font-weight:700}}.val{{fill:{th['strong']};font-weight:700;font-size:13.5px}}"
+        f".dim{{fill:{th['dim']};font-size:11.5px}}.lime{{fill:{th['accent2']};font-weight:700}}"
+        f".chip{{fill:{th['chip_text']};font-size:11.5px;font-weight:600;text-anchor:middle}}"
+        f".cur{{fill:{th['accent2']};font-weight:800;animation:blink 1s steps(1) infinite}}"
         ".pulse{animation:pulse 2.2s ease-in-out infinite}"
         ".bob{animation:bob 3.6s ease-in-out infinite}"
         "@keyframes blink{50%{opacity:0}}"
@@ -434,20 +500,20 @@ def render_footer_svg(project, mascot_b64):
         "</style>\n"
         "<defs>"
         '<radialGradient id="mg" cx="50%" cy="54%" r="48%">'
-        '<stop offset="0%" stop-color="#4dff7c" stop-opacity=".22"/>'
-        '<stop offset="65%" stop-color="#168a3c" stop-opacity=".07"/>'
-        '<stop offset="100%" stop-color="#0a140e" stop-opacity="0"/>'
+        f'<stop offset="0%" stop-color="{th["glow1"]}" stop-opacity="{th["glow1_op"]}"/>'
+        f'<stop offset="65%" stop-color="{th["glow2"]}" stop-opacity="{th["glow2_op"]}"/>'
+        f'<stop offset="100%" stop-color="{th["glow_end"]}" stop-opacity="0"/>'
         "</radialGradient>"
         "</defs>\n"
-        '<rect width="880" height="248" rx="10" fill="#070d09" stroke="#1d3a27"/>\n'
+        f'<rect width="880" height="248" rx="10" fill="{th["bg"]}" stroke="{th["border"]}"/>\n'
         # Left terminal card
-        '<rect x="16" y="16" width="588" height="216" rx="6" fill="#0a140e" stroke="#2f6b42"/>\n'
-        '<path d="M16 44H604" stroke="#1d3a27"/>\n'
-        '<circle cx="32" cy="30" r="4" fill="#2f6b42"/>'
-        '<circle cx="46" cy="30" r="4" fill="#4dff7c"/>'
-        '<circle cx="60" cy="30" r="4" fill="#b7ff3c"/>\n'
+        f'<rect x="16" y="16" width="588" height="216" rx="6" fill="{th["card"]}" stroke="{th["card_border"]}"/>\n'
+        f'<path d="M16 44H604" stroke="{th["divider"]}"/>\n'
+        f'<circle cx="32" cy="30" r="4" fill="{d1}"/>'
+        f'<circle cx="46" cy="30" r="4" fill="{d2}"/>'
+        f'<circle cx="60" cy="30" r="4" fill="{d3}"/>\n'
         '<text x="76" y="34" class="dim">widushan@sltc:~ — bash</text>\n'
-        f'<text x="588" y="34" class="dim" style="text-anchor:end"><tspan fill="#4dff7c" class="pulse">● </tspan>LIVE · {escape(time_str)}</text>\n'
+        f'<text x="588" y="34" class="dim" style="text-anchor:end"><tspan fill="{th["accent"]}" class="pulse">● </tspan>LIVE · {escape(time_str)}</text>\n'
         # Row 1: currently building
         '<text x="36" y="72"><tspan class="cmd">$ currently --building</tspan></text>\n'
         f'<text x="36" y="96"><tspan class="dim">→ </tspan><tspan class="val">{escape(repo_name)}</tspan>'
@@ -468,10 +534,10 @@ def render_footer_svg(project, mascot_b64):
         '<tspan class="dim">  // thanks for visiting — feel free to drop a ★ </tspan>'
         '<tspan class="cur">_</tspan></text>\n'
         # Right mascot frame
-        '<rect x="620" y="16" width="244" height="216" rx="6" fill="#0a140e" stroke="#2f6b42"/>\n'
+        f'<rect x="620" y="16" width="244" height="216" rx="6" fill="{th["card"]}" stroke="{th["card_border"]}"/>\n'
         '<ellipse cx="742" cy="132" rx="96" ry="86" fill="url(#mg)"/>\n'
         '<text x="634" y="34" class="cmd" style="font-size:11px">mascot.exe</text>\n'
-        '<text x="850" y="34" class="dim" style="text-anchor:end;font-size:11px"><tspan fill="#4dff7c" class="pulse">● </tspan>coding</text>\n'
+        f'<text x="850" y="34" class="dim" style="text-anchor:end;font-size:11px"><tspan fill="{th["accent"]}" class="pulse">● </tspan>coding</text>\n'
         f"{mascot_tag}\n"
         "</svg>"
     )

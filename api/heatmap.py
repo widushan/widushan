@@ -2,6 +2,7 @@
 from http.server import BaseHTTPRequestHandler
 import os
 import sys
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _github import fetch_heatmap, render_heatmap_svg
@@ -10,7 +11,8 @@ from _github import fetch_heatmap, render_heatmap_svg
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
-            svg = render_heatmap_svg(fetch_heatmap()).encode("utf-8")
+            theme = parse_qs(urlparse(self.path).query).get("theme", ["dark"])[0]
+            svg = render_heatmap_svg(fetch_heatmap(), theme=theme).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
             self.send_header("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")

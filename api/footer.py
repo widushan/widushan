@@ -4,6 +4,7 @@ import base64
 import os
 import sys
 import urllib.request
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _github import USER, fetch_latest_project, load_mascot_b64, render_footer_svg
@@ -24,8 +25,9 @@ def get_mascot_b64():
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
+            theme = parse_qs(urlparse(self.path).query).get("theme", ["dark"])[0]
             project = fetch_latest_project()
-            svg = render_footer_svg(project, get_mascot_b64()).encode("utf-8")
+            svg = render_footer_svg(project, get_mascot_b64(), theme=theme).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
             self.send_header("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")
