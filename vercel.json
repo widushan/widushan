@@ -4,5 +4,12 @@
     "api/stats.py": {
       "includeFiles": "assets/languages.json"
     }
-  }
+  },
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://github.com/widushan",
+      "permanent": false
+    }
+  ]
 }

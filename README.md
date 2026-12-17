@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/heatmap.svg" width="100%" alt="Pasindu's GitHub contributions in the last year">
+<img src="https://widushan.vercel.app/api/heatmap" width="100%" alt="Pasindu's GitHub contributions in the last year">
 <img src="assets/hero.svg" width="100%" alt="Pasindu Widushan, software and AI/ML developer">
 
 [![Portfolio](https://img.shields.io/badge/PORTFOLIO-b7ff3c?style=for-the-badge)](https://pasindu-widushan.vercel.app)
@@ -16,4 +16,4 @@
 
 ## `> git stats`
 
-<img src="assets/stats.svg" width="100%" alt="GitHub stats, most used languages and contribution streak">
+<img src="https://widushan.vercel.app/api/stats" width="100%" alt="GitHub stats, most used languages and contribution streak">
