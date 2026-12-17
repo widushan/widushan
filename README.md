@@ -18,37 +18,3 @@
 <img src="https://skillicons.dev/icons?i=mongodb,mysql,sklearn,tensorflow,git,github,vercel&theme=dark" alt="MongoDB, MySQL, scikit-learn, TensorFlow, Git, GitHub, Vercel">
 </div>
 
-## `> ls projects/`
-
-<details open><summary><b>Instivra: institute management system</b></summary>
-
-[Web system](https://github.com/widushan/Instivra-Institute-Management-System) (TypeScript), [teacher app](https://github.com/widushan/Instivra-Teacher-Mobile-App) and [student app](https://github.com/widushan/Instivra-Student-Mobile-App) (Dart).
-</details>
-
-<details><summary><b>Medical AI Voice Agent</b></summary>
-
-Voice consultation platform using LLM and voice AI. [Code](https://github.com/widushan/Medical-AI-Voice-Agent), [live demo](https://medical-ai-voice-agent-two.vercel.app/)
-</details>
-
-<details><summary><b>AI Career Coach</b></summary>
-
-Career guidance platform with Next.js, LLMs and AI agents. [Code](https://github.com/widushan/Educational-AI-Agent), [live demo](https://educational-ai-agent-xi.vercel.app/)
-</details>
-
-<details><summary><b>RAG Chat Bot</b></summary>
-
-Retrieval chatbot with LangChain.js, Next.js and OpenAI. [Code](https://github.com/widushan/RAG-Chat-Bot)
-</details>
-
-<details><summary><b>E-commerce Website</b></summary>
-
-MERN stack store. [Code](https://github.com/widushan/E-commerce-Website), [live demo](https://trendzide-frontend.vercel.app/)
-</details>
-
-## `> cat education.log`
-
-| Year | Qualification |
-|---|---|
-| 2022 – 2026 | BSc (Hons) Information and Communication Engineering, SLTC |
-| 2025 | Professional Certificate in Machine Learning, IIT |
-| 2024 | Human Resource Management Certificate, IBS Campus |
