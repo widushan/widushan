@@ -1,5 +1,5 @@
 """Builds assets/stats.svg from the GitHub GraphQL API."""
-import datetime as dt, json, os, sys, urllib.request
+import base64, datetime as dt, json, os, subprocess, sys, tempfile, urllib.request
 from html import escape
 
 USER = "widushan"
@@ -19,21 +19,66 @@ user = gql("""query($u:String!){user(login:$u){
   repositoriesContributedTo(contributionTypes:[COMMIT,PULL_REQUEST,ISSUE]){totalCount}
   contributionsCollection{contributionYears totalCommitContributions totalPullRequestReviewContributions}}}""", u=USER)
 
-stars, langs, cursor = 0, {}, None
+stars, names, cursor = 0, [], None
 while True:
     page = gql("""query($u:String!,$c:String){user(login:$u){
-      repositories(first:50,after:$c,ownerAffiliations:OWNER,isFork:false,privacy:PUBLIC){
-        pageInfo{hasNextPage endCursor}
-        nodes{stargazerCount languages(first:10){edges{size node{name color}}}}}}}""",
+      repositories(first:100,after:$c,ownerAffiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER],
+                   affiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER]){
+        pageInfo{hasNextPage endCursor} nodes{nameWithOwner stargazerCount isEmpty}}}}""",
         u=USER, c=cursor)["repositories"]
     for repo in page["nodes"]:
-        stars += repo["stargazerCount"]
-        for e in repo["languages"]["edges"]:
-            key = (e["node"]["name"], e["node"]["color"] or "#4dff7c")
-            langs[key] = langs.get(key, 0) + e["size"]
+        if repo["nameWithOwner"].split("/")[0].lower() == USER.lower():
+            stars += repo["stargazerCount"]
+        if not repo["isEmpty"]:
+            names.append(repo["nameWithOwner"])
     if not page["pageInfo"]["hasNextPage"]:
         break
     cursor = page["pageInfo"]["endCursor"]
+
+# GitHub's own language totals include committed libraries, so count the code ourselves
+EXT = {("Python", "#3572A5"): ".py", ("JavaScript", "#f1e05a"): ".js .jsx .mjs .cjs",
+       ("TypeScript", "#3178c6"): ".ts .tsx", ("Dart", "#00B4AB"): ".dart", ("Java", "#b07219"): ".java",
+       ("PHP", "#4F5D95"): ".php", ("Jupyter Notebook", "#DA5B0B"): ".ipynb", ("HTML", "#e34c26"): ".html",
+       ("CSS", "#663399"): ".css .scss", ("C++", "#f34b7d"): ".cpp .hpp", ("C", "#555555"): ".c"}
+BY_EXT = {e: lang for lang, exts in EXT.items() for e in exts.split()}
+SKIP = {".git", "node_modules", "vendor", "site-packages", "venv", ".venv", "env", "dist", "build",
+        ".next", "__pycache__", "Lib", "lib64"}
+
+def notebook_code(file):
+    """Code cells only: saved outputs and images would otherwise dominate."""
+    try:
+        with open(file, encoding="utf-8") as fh:
+            cells = json.load(fh).get("cells", [])
+        return sum(len("".join(c.get("source", ""))) for c in cells if c.get("cell_type") == "code")
+    except (ValueError, OSError, AttributeError):
+        return 0
+
+def count(path, langs):
+    for folder, dirs, files in os.walk(path):
+        # "lib" is real source code in Flutter apps, so only the capitalised venv folder is skipped
+        dirs[:] = [d for d in dirs if d not in SKIP and not os.path.exists(os.path.join(folder, d, "pyvenv.cfg"))]
+        for f in files:
+            lang = BY_EXT.get(os.path.splitext(f)[1].lower())
+            file = os.path.join(folder, f)
+            if lang and not f.endswith((".min.js", ".min.css")) and not os.path.islink(file):
+                size = notebook_code(file) if f.endswith(".ipynb") else os.path.getsize(file)
+                langs[lang] = langs.get(lang, 0) + size
+
+# the token goes through the environment so it never shows in a command line
+git_env = dict(os.environ, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
+               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic " + base64.b64encode(f"x-access-token:{TOKEN}".encode()).decode())
+langs, analysed = {}, 0
+for name in names:
+    with tempfile.TemporaryDirectory() as tmp:
+        # output is captured: Action logs of a public repo must not reveal private repo names
+        done = subprocess.run(["git", "clone", "-q", "--depth", "1", f"https://github.com/{name}.git", tmp],
+                              env=git_env, capture_output=True)
+        if done.returncode == 0:
+            count(tmp, langs)
+            analysed += 1
+print(f"Analysed {analysed} of {len(names)} repositories")
+if not analysed:
+    sys.exit("No repository could be cloned; check the token scopes")
 
 days = {}
 for year in user["contributionsCollection"]["contributionYears"]:
@@ -63,7 +108,7 @@ for date in sorted(days):
         run = 0
 
 def span(a, b):
-    return f"{a:%b} {a.day}, {a.year} - {b:%b} {b.day}, {b.year}" if a.year != b.year else f"{a:%b} {a.day} - {b:%b} {b.day}"
+    return f"{a:%b} {a.day}, {a.year} - {b:%b} {b.day}, {b.year}" if a.year != b.year or b.year != today.year else f"{a:%b} {a.day} - {b:%b} {b.day}"
 
 cc = user["contributionsCollection"]
 commits, prs, issues = cc["totalCommitContributions"], user["pullRequests"]["totalCount"], user["issues"]["totalCount"]
@@ -102,6 +147,7 @@ for i, (icon, label, value) in enumerate(rows):
 out += ring(440, 136, 46, max(.05, score)) + f'<text x="440" y="146" class="g">{grade}</text>'
 
 out += card(548, 16, 316, 214) + '<text x="570" y="52" class="h">Most used languages</text>'
+out += f'<text x="846" y="222" class="d" style="text-anchor:end">from {analysed} repos</text>'
 all_bytes = sum(langs.values()) or 1
 for i, ((name, color), size) in enumerate(sorted(langs.items(), key=lambda kv: -kv[1])[:4]):
     y, pct = 80 + i * 38, size * 100 / all_bytes
