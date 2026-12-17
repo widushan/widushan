@@ -1,7 +1,12 @@
 name: Update heatmap
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */6 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "api/**"
   workflow_dispatch:
 permissions:
   contents: write
@@ -18,5 +23,5 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/heatmap.svg assets/stats.svg
+          git add assets/heatmap.svg assets/stats.svg assets/languages.json
           git diff --cached --quiet || (git commit -m "chore: update profile graphs" && git push)

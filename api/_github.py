@@ -1,0 +1,325 @@
+"""Shared GitHub GraphQL queries and SVG renderers for live API and Actions."""
+import datetime as dt
+import json
+import os
+import urllib.request
+from html import escape
+
+USER = "widushan"
+SLST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+LEVELS = ["NONE", "FIRST_QUARTILE", "SECOND_QUARTILE", "THIRD_QUARTILE", "FOURTH_QUARTILE"]
+HEATMAP_COLORS = ["#122117", "#0e5a2a", "#168a3c", "#25c253", "#4dff7c"]
+
+
+def get_token():
+    token = os.environ.get("GH_PAT")
+    if not token:
+        raise RuntimeError("GH_PAT environment variable is missing")
+    return token
+
+
+def gql(query, token=None, **variables):
+    token = token or get_token()
+    req = urllib.request.Request(
+        "https://api.github.com/graphql",
+        data=json.dumps({"query": query, "variables": variables}).encode(),
+        headers={"Authorization": f"bearer {token}", "User-Agent": "widushan-profile"},
+    )
+    res = json.load(urllib.request.urlopen(req, timeout=30))
+    if "errors" in res:
+        raise RuntimeError(f"GitHub API error: {res['errors']}")
+    return res["data"]
+
+
+def fetch_heatmap(token=None):
+    data = gql(
+        """query {
+          viewer {
+            contributionsCollection {
+              contributionCalendar {
+                totalContributions
+                weeks { contributionDays { date contributionLevel } }
+              }
+            }
+          }
+        }""",
+        token=token,
+    )
+    return data["viewer"]["contributionsCollection"]["contributionCalendar"]
+
+
+def render_heatmap_svg(cal):
+    days = [
+        (d["date"], LEVELS.index(d["contributionLevel"]))
+        for w in cal["weeks"]
+        for d in w["contributionDays"]
+    ]
+    total = f'{cal["totalContributions"]:,}'
+    first = dt.date.fromisoformat(days[0][0])
+    first -= dt.timedelta(days=(first.weekday() + 1) % 7)  # back to Sunday
+    cells, months, last = [], [], None
+    for date, level in days:
+        d = dt.date.fromisoformat(date)
+        week, row = divmod((d - first).days, 7)
+        x, y = 34 + week * 15.6, 66 + row * 15.6
+        cells.append(
+            f'<rect class="c" x="{x:.1f}" y="{y:.1f}" width="12.5" height="12.5" rx="2" '
+            f'fill="{HEATMAP_COLORS[int(level)]}" style="animation-delay:{week*.035+row*.02:.2f}s"/>'
+        )
+        if row == 0 and d.month != last:
+            if not months or x - months[-1][0] > 40:
+                months.append((x, d.strftime("%b")))
+            last = d.month
+    labels = "".join(f'<text x="{x:.1f}" y="56" class="s">{m}</text>' for x, m in months)
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 212" width="880">\n'
+        "<style>text{font-family:ui-monospace,Menlo,Consolas,monospace;fill:#d6ffe0}.s{font-size:11px;fill:#7fbf8f}\n"
+        ".c{opacity:0;animation:on .4s forwards}@keyframes on{to{opacity:1}}\n"
+        "@media (prefers-reduced-motion:reduce){.c{opacity:1;animation:none}}</style>\n"
+        '<rect width="880" height="212" rx="10" fill="#070d09" stroke="#1d3a27"/>\n'
+        f'<text x="24" y="31" font-size="16" font-weight="700">{total} contributions in the last year</text>\n'
+        f'{labels}{"".join(cells)}\n'
+        '<text x="24" y="196" class="s">&gt; github activity bootup // contribution stream online</text></svg>'
+    )
+
+
+def fetch_profile_stats(token=None):
+    """Fetch live stars, repos, PRs, issues, followers, all-time commits, and streaks in 2 GraphQL calls."""
+    token = token or get_token()
+    data = gql(
+        """query {
+          viewer {
+            pullRequests { totalCount }
+            issues { totalCount }
+            followers { totalCount }
+            contributionsCollection {
+              contributionYears
+              totalPullRequestReviewContributions
+            }
+            repositories(first: 100, ownerAffiliations: OWNER) {
+              pageInfo { hasNextPage endCursor }
+              nodes { nameWithOwner stargazerCount isEmpty isFork }
+            }
+          }
+        }""",
+        token=token,
+    )
+    viewer = data["viewer"]
+    repos = list(viewer["repositories"]["nodes"])
+    page_info = viewer["repositories"]["pageInfo"]
+    while page_info["hasNextPage"]:
+        page = gql(
+            """query($c: String) {
+              viewer {
+                repositories(first: 100, after: $c, ownerAffiliations: OWNER) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { nameWithOwner stargazerCount isEmpty isFork }
+                }
+              }
+            }""",
+            token=token,
+            c=page_info["endCursor"],
+        )["viewer"]["repositories"]
+        repos.extend(page["nodes"])
+        page_info = page["pageInfo"]
+
+    stars = owned = owned_empty = owned_forks = 0
+    original_repos = []
+    for repo in repos:
+        owned += 1
+        owned_empty += bool(repo["isEmpty"])
+        owned_forks += bool(repo["isFork"])
+        if not repo["isFork"]:
+            stars += repo["stargazerCount"]
+            if not repo["isEmpty"]:
+                original_repos.append(repo["nameWithOwner"])
+
+    years = sorted(viewer["contributionsCollection"]["contributionYears"])
+    days = {}
+    all_commits = 0
+    if years:
+        aliases = "\n".join(
+            f'y{y}: contributionsCollection(from: "{y}-01-01T00:00:00Z", to: "{y}-12-31T23:59:59Z") {{'
+            f" totalCommitContributions"
+            f" contributionCalendar {{ weeks {{ contributionDays {{ date contributionCount }} }} }} }}"
+            for y in years
+        )
+        cal_data = gql(f"query {{ viewer {{ {aliases} }} }}", token=token)["viewer"]
+        for y in years:
+            col = cal_data[f"y{y}"]
+            all_commits += col["totalCommitContributions"]
+            prefix = f"{y}-"
+            for week in col["contributionCalendar"]["weeks"]:
+                for d in week["contributionDays"]:
+                    if d["date"].startswith(prefix):
+                        days[d["date"]] = d["contributionCount"]
+
+    today = dt.datetime.now(SLST).date()
+    total_contribs = run = longest = 0
+    first = start = best = prev = None
+    for date in sorted(days):
+        day = dt.date.fromisoformat(date)
+        if day > today:
+            break
+        if prev and (day - prev).days > 1:
+            run = 0
+        if days[date]:
+            first = first or day
+            total_contribs += days[date]
+            start = start if run else day
+            run += 1
+            if run > longest:
+                longest, best = run, (start, day)
+        elif day != today:  # today can still get a commit
+            run = 0
+        prev = day
+
+    return {
+        "stars": stars,
+        "commits": all_commits,
+        "prs": viewer["pullRequests"]["totalCount"],
+        "issues": viewer["issues"]["totalCount"],
+        "followers": viewer["followers"]["totalCount"],
+        "reviews": viewer["contributionsCollection"]["totalPullRequestReviewContributions"],
+        "owned": owned,
+        "owned_empty": owned_empty,
+        "owned_forks": owned_forks,
+        "original_repos": original_repos,
+        "total_contributions": total_contribs,
+        "first_day": first,
+        "today": today,
+        "current_streak": run,
+        "current_start": start,
+        "longest_streak": longest,
+        "longest_span": best,
+    }
+
+
+def load_cached_languages():
+    """Load pre-scanned language breakdown from assets/languages.json."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "assets", "languages.json")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        langs = {
+            (item["name"], item["color"]): item["bytes"]
+            for item in data.get("languages", [])
+        }
+        return langs, data.get("analysed", 0)
+    return {}, 0
+
+
+def render_stats_svg(stats, langs, analysed):
+    today = stats["today"]
+
+    def span(a, b):
+        if a.year != b.year or b.year != today.year:
+            return f"{a:%b} {a.day}, {a.year} - {b:%b} {b.day}, {b.year}"
+        return f"{a:%b} {a.day} - {b:%b} {b.day}"
+
+    # same weighting as open source github-readme-stats rank (all-commits median = 500)
+    exp = lambda x: 1 - 2 ** -x
+    log = lambda x: x / (1 + x)
+    score = (
+        2 * exp(stats["commits"] / 500)
+        + 3 * exp(stats["prs"] / 50)
+        + exp(stats["issues"] / 25)
+        + exp(stats["reviews"] / 2)
+        + 4 * log(stats["stars"] / 50)
+        + log(stats["followers"] / 10)
+    ) / 12
+    percentile = (1 - score) * 100
+    grade = next(
+        (
+            g
+            for limit, g in zip(
+                [1, 12.5, 25, 37.5, 50, 62.5, 75, 87.5],
+                ["S", "A+", "A", "A-", "B+", "B", "B-", "C+"],
+            )
+            if percentile <= limit
+        ),
+        "C",
+    )
+
+    def card(x, y, w, h):
+        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" fill="#0a140e" stroke="#2f6b42"/>'
+
+    def ring(cx, cy, r, fraction):
+        c = 6.2832 * r
+        return (
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#163322" stroke-width="7"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#4dff7c" stroke-width="7" stroke-linecap="round" '
+            f'stroke-dasharray="{c*fraction:.1f} {c:.1f}" transform="rotate(-90 {cx} {cy})">'
+            f'<animate attributeName="stroke-dasharray" from="0 {c:.1f}" to="{c*fraction:.1f} {c:.1f}" dur="1.4s"/></circle>'
+        )
+
+    out = card(16, 16, 516, 224) + '<text x="38" y="48" class="h">Pasindu Widushan\'s GitHub stats</text>'
+    star = "M8 1l2 4.5 5 .5-3.7 3.3 1 4.9L8 11.7 3.7 14.2l1-4.9L1 6l5-.5z"
+    clock = "M8 1.5a6.5 6.5 0 1 0 .1 0M8 4.5V8l2.5 1.5"
+    pr = "M4 5v6M4 2a1.5 1.5 0 1 0 .1 0M4 11a1.5 1.5 0 1 0 .1 0M12 11a1.5 1.5 0 1 0 .1 0M12 11V6L9 3.5"
+    issue = "M8 1.5a6.5 6.5 0 1 0 .1 0M8 4.5v4M8 11v.5"
+    repo = "M3 13V2.5h10V14H5a2 2 0 0 1 0-3h8"
+    rows = [
+        (star, "Total stars", stats["stars"]),
+        (clock, "Total commits", stats["commits"]),
+        (pr, "Total PRs", stats["prs"]),
+        (issue, "Total issues", stats["issues"]),
+        (repo, "Repositories", stats["owned"]),
+    ]
+    for i, (icon, label, value) in enumerate(rows):
+        y = 84 + i * 31
+        out += (
+            f'<path d="{icon}" class="i" transform="translate(38 {y-13})"/>'
+            f'<text x="64" y="{y}">{label}:</text>'
+            f'<text x="300" y="{y}" class="v">{value:,}</text>'
+        )
+    out += ring(440, 140, 46, max(0.05, score)) + f'<text x="440" y="150" class="g">{grade}</text>'
+
+    out += card(548, 16, 316, 224) + '<text x="570" y="48" class="h">Most used languages</text>'
+    if analysed:
+        out += f'<text x="846" y="47" class="d" style="text-anchor:end">{analysed} repos</text>'
+    all_bytes = sum(langs.values()) or 1
+    for i, ((name, color), size) in enumerate(sorted(langs.items(), key=lambda kv: -kv[1])[:5]):
+        y, pct = 74 + i * 33, size * 100 / all_bytes
+        out += (
+            f'<text x="570" y="{y}">{escape(name)}</text>'
+            f'<rect x="570" y="{y+6}" width="214" height="7" rx="3.5" fill="#d6ffe0" opacity=".18"/>'
+            f'<rect x="570" y="{y+6}" width="{max(8, pct*2.14):.0f}" height="7" rx="3.5" fill="{color}"/>'
+            f'<text x="794" y="{y+13}" class="s">{pct:.1f}%</text>'
+        )
+
+    out += card(150, 256, 580, 188)
+    out += '<path d="M343 278V422M537 278V422" stroke="#2f6b42"/>'
+    first = stats["first_day"]
+    best = stats["longest_span"]
+    run = stats["current_streak"]
+    start = stats["current_start"]
+    sides = [
+        (246, stats["total_contributions"], "Total contributions", span(first, today) if first else "-"),
+        (634, stats["longest_streak"], "Longest streak", span(*best) if best else "-"),
+    ]
+    for x, value, label, dates in sides:
+        out += (
+            f'<text x="{x}" y="336" class="big">{value:,}</text>'
+            f'<text x="{x}" y="366" class="c">{label}</text>'
+            f'<text x="{x}" y="390" class="d">{dates}</text>'
+        )
+    out += (
+        ring(440, 328, 40, 1)
+        + '<rect x="428" y="276" width="24" height="24" fill="#0a140e"/>'
+        + '<path d="M440 274c2 7 10 10 10 18a10 10 0 0 1-20 0c0-5 3-8 5-10 0 4 2 6 4 6 2-4-1-8 1-14z" fill="#b7ff3c"/>'
+        + f'<text x="440" y="339" class="big">{run:,}</text>'
+        + '<text x="440" y="396" class="c v2">Current streak</text>'
+        + f'<text x="440" y="418" class="d">{span(start, start + dt.timedelta(run - 1)) if run else "-"}</text>'
+    )
+
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 460" width="880">\n'
+        "<style>text{font-family:ui-monospace,Menlo,Consolas,monospace;fill:#d6ffe0;font-size:13px}\n"
+        ".h{fill:#4dff7c;font-size:17px;font-weight:700}.i{fill:none;stroke:#b7ff3c;stroke-width:1.5}.v{text-anchor:end;fill:#b7ff3c;font-weight:700}\n"
+        ".g{font-size:28px;font-weight:800;text-anchor:middle}.s{font-size:11px;fill:#b7ff3c}\n"
+        ".big{font-size:30px;font-weight:800;text-anchor:middle;fill:#eafff0}.c{text-anchor:middle;fill:#4dff7c}\n"
+        ".v2{fill:#b7ff3c;font-weight:700}.d{text-anchor:middle;font-size:11px;fill:#7fbf8f}</style>\n"
+        f'<rect width="880" height="460" rx="10" fill="#070d09" stroke="#1d3a27"/>{out}</svg>'
+    )
