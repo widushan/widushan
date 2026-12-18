@@ -1,15 +1,15 @@
 {
-  "analysed": 74,
+  "analysed": 75,
   "languages": [
     {
       "name": "TypeScript",
       "color": "#3178c6",
-      "bytes": 2680985
+      "bytes": 2858529
     },
     {
       "name": "JavaScript",
       "color": "#f1e05a",
-      "bytes": 1832942
+      "bytes": 1833217
     },
     {
       "name": "Python",
