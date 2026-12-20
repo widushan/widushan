@@ -1,5 +1,5 @@
 {
-  "analysed": 75,
+  "analysed": 76,
   "languages": [
     {
       "name": "TypeScript",
@@ -24,7 +24,7 @@
     {
       "name": "Dart",
       "color": "#00B4AB",
-      "bytes": 477443
+      "bytes": 494587
     },
     {
       "name": "Jupyter Notebook",
@@ -40,6 +40,11 @@
       "name": "Java",
       "color": "#b07219",
       "bytes": 26279
+    },
+    {
+      "name": "C++",
+      "color": "#f34b7d",
+      "bytes": 14090
     }
   ]
 }
