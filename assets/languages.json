@@ -1,5 +1,5 @@
 {
-  "analysed": 77,
+  "analysed": 76,
   "languages": [
     {
       "name": "TypeScript",
@@ -12,19 +12,19 @@
       "bytes": 1834000
     },
     {
+      "name": "PHP",
+      "color": "#4F5D95",
+      "bytes": 1336554
+    },
+    {
       "name": "Python",
       "color": "#3572A5",
       "bytes": 1302890
     },
     {
-      "name": "PHP",
-      "color": "#4F5D95",
-      "bytes": 1100316
-    },
-    {
       "name": "Dart",
       "color": "#00B4AB",
-      "bytes": 494587
+      "bytes": 477443
     },
     {
       "name": "Jupyter Notebook",
@@ -40,11 +40,6 @@
       "name": "Java",
       "color": "#b07219",
       "bytes": 26279
-    },
-    {
-      "name": "C++",
-      "color": "#f34b7d",
-      "bytes": 14090
     }
   ]
 }
