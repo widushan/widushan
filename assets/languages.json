@@ -1,10 +1,10 @@
 {
-  "analysed": 76,
+  "analysed": 77,
   "languages": [
     {
       "name": "TypeScript",
       "color": "#3178c6",
-      "bytes": 3076688
+      "bytes": 3201876
     },
     {
       "name": "JavaScript",
@@ -14,12 +14,12 @@
     {
       "name": "PHP",
       "color": "#4F5D95",
-      "bytes": 1437197
+      "bytes": 1543046
     },
     {
       "name": "Python",
       "color": "#3572A5",
-      "bytes": 1302890
+      "bytes": 1369749
     },
     {
       "name": "Dart",
