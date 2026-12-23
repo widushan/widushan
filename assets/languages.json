@@ -4,17 +4,17 @@
     {
       "name": "TypeScript",
       "color": "#3178c6",
-      "bytes": 3201876
+      "bytes": 3372634
+    },
+    {
+      "name": "PHP",
+      "color": "#4F5D95",
+      "bytes": 1865696
     },
     {
       "name": "JavaScript",
       "color": "#f1e05a",
       "bytes": 1834000
-    },
-    {
-      "name": "PHP",
-      "color": "#4F5D95",
-      "bytes": 1543046
     },
     {
       "name": "Python",
