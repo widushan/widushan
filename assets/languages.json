@@ -1,15 +1,15 @@
 {
-  "analysed": 77,
+  "analysed": 78,
   "languages": [
     {
       "name": "TypeScript",
       "color": "#3178c6",
-      "bytes": 3372634
+      "bytes": 3465034
     },
     {
       "name": "PHP",
       "color": "#4F5D95",
-      "bytes": 1865696
+      "bytes": 1977427
     },
     {
       "name": "JavaScript",
@@ -24,7 +24,7 @@
     {
       "name": "Dart",
       "color": "#00B4AB",
-      "bytes": 477443
+      "bytes": 830855
     },
     {
       "name": "Jupyter Notebook",
