@@ -27,6 +27,14 @@
   <img src="assets/stack.svg" width="100%" alt="Tech stack: JavaScript, TypeScript, Python, Java, Dart, PHP, React, Next.js, Node.js, Express, Laravel, Flutter, Tailwind, MongoDB, MySQL, scikit-learn, TensorFlow, Git, GitHub, Vercel">
 </picture>
 
+## `> ls project-brands/`
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brands.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/brands-light.svg">
+  <img src="assets/brands.svg" width="100%" alt="Project brands: Instivra, Bee2Bix, DocTalk, MedixGo, NeuroVista, Drive Mart, Quick Stay, Trendzide, EduLanka, Nexlify, Voygo, Finance Tracker">
+</picture>
+
 ## `> git stats`
 
 <picture>
