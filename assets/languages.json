@@ -4,12 +4,12 @@
     {
       "name": "TypeScript",
       "color": "#3178c6",
-      "bytes": 3629418
+      "bytes": 3649280
     },
     {
       "name": "PHP",
       "color": "#4F5D95",
-      "bytes": 2016924
+      "bytes": 2060611
     },
     {
       "name": "JavaScript",
@@ -24,7 +24,7 @@
     {
       "name": "Dart",
       "color": "#00B4AB",
-      "bytes": 1307916
+      "bytes": 1356232
     },
     {
       "name": "Jupyter Notebook",
